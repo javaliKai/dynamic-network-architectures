@@ -283,6 +283,8 @@ class ResidualUNet(nn.Module):
         block: Union[Type[BasicBlockD], Type[BottleneckD]] = BasicBlockD,
         bottleneck_channels: Union[int, List[int], Tuple[int, ...]] = None,
         stem_channels: int = None,
+        encoder_dilation_xy: int =1,                 # NEW
+        encoder_force_dilation_stages: bool =False,   # NEW
     ):
         super().__init__()
         self.key_to_encoder = "encoder.stages"
@@ -342,9 +344,10 @@ class ResidualUNet(nn.Module):
             stem_channels=None,                              # defaults to features_per_stage[0]
             pool_type="conv",
             stochastic_depth_p=getattr(self, "stochastic_depth_p", 0.0),
-            squeeze_excitation=False                         # leave off for now
+            squeeze_excitation=False,                         # leave off for now
             # (Optional) knobs if you exposed them in DCRBlock:
-            # dilation_xy=2, resnet_d_skip=True
+            dilation_xy=encoder_dilation_xy,
+            force_dilation_stages=encoder_force_dilation_stages, 
         )
 
         bottleneck_channels = self.encoder.output_channels[-1]

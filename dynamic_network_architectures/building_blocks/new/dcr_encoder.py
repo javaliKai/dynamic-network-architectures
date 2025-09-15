@@ -70,8 +70,10 @@ class DCREncoder(nn.Module):
                  squeeze_excitation: bool = False,
                  squeeze_excitation_reduction_ratio: float = 1. / 16,
                  # DCR tuning knobs (kept dynamic-safe)
-                 dilation_xy: int = 2,
-                 resnet_d_skip: bool = True):
+                 dilation_xy: int = 1,
+                 force_dilation_stages=False,
+                 resnet_d_skip: bool = True,
+                 **kwargs):
         super().__init__()
 
         # normalize per-stage lists (no 'length=' arg -> compatible with older helpers)
@@ -79,6 +81,7 @@ class DCREncoder(nn.Module):
         kernel_sizes       = _to_list_per_stage(kernel_sizes,       n_stages)
         strides            = _to_list_per_stage(strides,            n_stages)
         n_blocks_per_stage = _to_list_per_stage(n_blocks_per_stage, n_stages)
+        dilation_xy = _to_list_per_stage(dilation_xy, n_stages)  # NEW! 
 
         if norm_op_kwargs is None: norm_op_kwargs = {}
         if nonlin_kwargs is None:  nonlin_kwargs = {}
@@ -128,9 +131,14 @@ class DCREncoder(nn.Module):
             stage_stride_for_block2 = strides[s] if pool_op is None else maybe_convert_scalar_to_list(conv_op, 1)
 
             # --- Block-1: stride=1, forced XY dilation (RF boost)
-            kwargs_b1 = dict(common); kwargs_b1.update(dcr_flags)
+            # kwargs_b1 = dict(common); kwargs_b1.update(dcr_flags)
+            # if _supports_kwarg(DCRBlock.__init__, "force_xy_dilation"):
+            #     kwargs_b1["force_xy_dilation"] = True
+            kwargs_b1 = dict(common)
+            if _supports_kwarg(DCRBlock.__init__, "dilation_xy"):
+                kwargs_b1["dilation_xy"] = dilation_xy[s]
             if _supports_kwarg(DCRBlock.__init__, "force_xy_dilation"):
-                kwargs_b1["force_xy_dilation"] = True
+                kwargs_b1["force_xy_dilation"] = force_dilation_stages[s]  # True/False per stage
             blocks.append(DCRBlock(
                 input_channels=in_ch, output_channels=features_per_stage[s],
                 kernel_size=kernel_sizes[s], stride=maybe_convert_scalar_to_list(conv_op, 1),
@@ -140,14 +148,19 @@ class DCREncoder(nn.Module):
 
             # --- Block-2: apply plans' stride here (downsample), no forced dilation
             if n_blocks_per_stage[s] >= 2:
-                kwargs_b2 = dict(common); kwargs_b2.update(dcr_flags)
-                if "force_xy_dilation" in kwargs_b2:
+                # kwargs_b2 = dict(common); kwargs_b2.update(dcr_flags)
+                # if "force_xy_dilation" in kwargs_b2:
+                #     kwargs_b2["force_xy_dilation"] = False
+                # blocks.append(DCRBlock(
+                #     input_channels=in_ch, output_channels=in_ch,
+                #     kernel_size=kernel_sizes[s], stride=stage_stride_for_block2,
+                #     **kwargs_b2
+                # ))
+                kwargs_b2 = dict(common)
+                if _supports_kwarg(DCRBlock.__init__, "dilation_xy"):
+                    kwargs_b2["dilation_xy"] = 1
+                if _supports_kwarg(DCRBlock.__init__, "force_xy_dilation"):
                     kwargs_b2["force_xy_dilation"] = False
-                blocks.append(DCRBlock(
-                    input_channels=in_ch, output_channels=in_ch,
-                    kernel_size=kernel_sizes[s], stride=stage_stride_for_block2,
-                    **kwargs_b2
-                ))
 
             # --- Extra blocks: stride=1, no forced dilation
             for _ in range(2, n_blocks_per_stage[s]):

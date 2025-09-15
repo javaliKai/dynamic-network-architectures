@@ -58,7 +58,10 @@ class DCRBlock(nn.Module):
                  nonlin_kwargs: dict = None,
                  stochastic_depth_p: float = 0.0,
                  squeeze_excitation: bool = False,
-                 squeeze_excitation_reduction_ratio: float = 1. / 16):
+                 squeeze_excitation_reduction_ratio: float = 1. / 16,
+                 dilation_xy: int = 1,
+                 force_xy_dilation: bool = False
+                 ):
         super().__init__()
         if norm_op_kwargs is None: norm_op_kwargs = {}
         if nonlin_kwargs is None: nonlin_kwargs = {}
@@ -70,10 +73,20 @@ class DCRBlock(nn.Module):
 
         # policy: enable dilation on "first block of the stage" i.e., when stride!=1
         has_stride = (isinstance(stride, int) and stride != 1) or any(i != 1 for i in stride)
-        if _is_conv3d(conv_op):
-            dil_xy = (1, 2, 2) if has_stride else (1, 1, 1)
+        # if _is_conv3d(conv_op):
+        #     dil_xy = (1, 2, 2) if has_stride else (1, 1, 1)
+        # else:
+        #     dil_xy = (2, 2) if has_stride else (1, 1)
+        # NEW policy: if a plan asks us to force dilation, do it; else keep legacy behavior
+        if force_xy_dilation:
+            r = max(int(dilation_xy), 1)
+            dil_xy = (1, r, r) if _is_conv3d(conv_op) else (r, r)
         else:
-            dil_xy = (2, 2) if has_stride else (1, 1)
+            # legacy fallback (keeps backward compatibility)
+            if _is_conv3d(conv_op):
+                dil_xy = (1, 2, 2) if has_stride else (1, 1, 1)
+            else:
+                dil_xy = (2, 2) if has_stride else (1, 1)
 
         # ---- conv1 ----
         padding1 = _pad_for(kernel_size, dil_xy)
