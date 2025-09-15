@@ -350,7 +350,7 @@ class ResidualUNet(nn.Module):
         bottleneck_channels = self.encoder.output_channels[-1]
         self.vss3d = VSS3DBottleneck(
             channels=bottleneck_channels,
-            depth=4,             # original paper uses 9, I will try to use 5
+            depth=3,             # howmany vss3d stacks, original paper uses 9, I will try to use 5
             d_state=16,
             drop_path_rate=0.05,
             attn_drop=0.0,
@@ -358,8 +358,8 @@ class ResidualUNet(nn.Module):
             expansion_factor=1,
             use_checkpoint=False,
             orientation_order=None,
-            add_post_layernorm=True,
-            # mamba_layers=6       # replicate paper → 6 stacked Mamba layers inside SS3D
+            add_post_layernorm=False,
+            mamba_layers=1       # Control how many ssm(mamba) for each sequence
         )
         self.decoder = UNetResDecoder(self.encoder, num_classes, n_conv_per_stage_decoder, deep_supervision)
 

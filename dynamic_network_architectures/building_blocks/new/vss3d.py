@@ -36,17 +36,19 @@ class VSSBlock3D_v6(nn.Module): #no multiplicative path, added MLP. more like tr
       orientation = 0,
       scan_type = 'scan',
       size = 12,
+      mamba_layers: int = 1,
       **kwargs,
       ):
     super().__init__()
-    print(orientation, end='')
+    # print(orientation, end='')
     self.ln_1 = norm_layer(hidden_dim)
     self.self_attention = SS3D_v6(d_model=hidden_dim,
                                   dropout=attn_drop_rate,
                                   d_state=d_state,
                                   expand=expansion_factor,
                                   orientation=orientation,
-                                  mamba_layers=3,  # Control the number of consequent SSM (mamba) block here
+                                #   mamba_layers=3,  # Control the number of consequent SSM (mamba) block here
+                                  mamba_layers=mamba_layers,  # no longer hard-coded, following arg from vss3d_bottleneck
                                   **kwargs)
 
     self.ln_2 = norm_layer(hidden_dim)

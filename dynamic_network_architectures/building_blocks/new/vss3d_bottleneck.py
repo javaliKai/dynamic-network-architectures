@@ -33,6 +33,7 @@ class VSSLayer3D(nn.Module):
         scan_type = 'scan',
         orientation_order = None,
         size = 12,
+        mamba_layers: int = 1,
         **kwargs,
     ):
         super().__init__()
@@ -50,6 +51,7 @@ class VSSLayer3D(nn.Module):
                         scan_type=scan_type,
                         size = size,
                         orientation=i%8, # 0 1 2 3 4 5 6 7 8 > 0 1 2 3 4 5 0 1 2
+                        mamba_layers=mamba_layers
                     )
                     for i in range(depth)])
 
@@ -110,6 +112,7 @@ class VSS3DBottleneck(nn.Module):
         scan_type: str = "scan",
         orientation_order: Optional[Sequence[int]] = None,
         add_post_layernorm: bool = True,
+        mamba_layers: int = 1
     ) -> None:
         super().__init__()
 
@@ -132,6 +135,7 @@ class VSS3DBottleneck(nn.Module):
             use_checkpoint=use_checkpoint,
             scan_type=scan_type,
             orientation_order=orientation_order,
+            mamba_layers=mamba_layers
         )
         # Optional extra LN after the VSS stack (MedSegMamba does this before compress) :contentReference[oaicite:2]{index=2}
         self.post_ln = nn.LayerNorm(channels) if add_post_layernorm else nn.Identity()

@@ -167,7 +167,9 @@ class SS3D_v6(nn.Module):
         outs += [y2_f, y2_b]
 
         # merge and undo rotation
-        y_cf = self.unrot(sum(outs))                                   # [B, C', H, W, D]
+        # y_cf = self.unrot(sum(outs))                                   # [B, C', H, W, D]
+        y_cf = self.unrot(torch.stack(outs, 0).mean(0))  # Swap to mean (scale-stable, same behavior otherwise)
+
 
         # (4) back to channel-last, norm & proj
         y_cl = y_cf.permute(0, 2, 3, 4, 1).contiguous()                # [B, H, W, D, C']
