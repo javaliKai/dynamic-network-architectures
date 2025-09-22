@@ -4,6 +4,7 @@ import torch.nn as nn
 
 # mambapy import (note the path!)
 from mambapy.mamba import Mamba, MambaConfig
+from dynamic_network_architectures.building_blocks.new.aff6 import SixWayAFF
 
 
 # class SS3D_v6_mambapy(nn.Module):
@@ -105,6 +106,16 @@ class SS3D_v6(nn.Module):
             self.rot   = lambda x: torch.rot90(x, -1, (2, 4))
             self.unrot = lambda x: torch.rot90(x,  1, (2, 4))
 
+        self.aff6 = SixWayAFF(
+            c=self.Ci,            # C', this is the expanded channel, currently set expand to 1, so C' = C
+            groups=4,             # group-wise gating; set 1 for scalar-per-dir
+            r=8,                  # MLP reduction for channel head
+            tau=0.6,              # softmax temperature
+            pdrop=0.1,            # dropout on gate logits
+            use_pixel=True,       # pixel-wise head on
+            use_channel=True      # channel-wise head on
+        )
+
     @staticmethod
     def _seq_forward(mamba: Mamba, x_3d: torch.Tensor) -> torch.Tensor:
         """
@@ -168,7 +179,9 @@ class SS3D_v6(nn.Module):
 
         # merge and undo rotation
         # y_cf = self.unrot(sum(outs))                                   # [B, C', H, W, D]
-        y_cf = self.unrot(torch.stack(outs, 0).mean(0))  # Swap to mean (scale-stable, same behavior otherwise)
+        # adaptive 6-way fusion (new)
+        z6 = torch.stack(outs, dim=1)               # [B, 6, C', H, W, D]
+        y_cf = self.unrot(self.aff6(z6))            # [B, C', H, W, D]
 
 
         # (4) back to channel-last, norm & proj
